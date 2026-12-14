@@ -1880,98 +1880,63 @@ def preview_document():
         "timestamp": datetime.now().isoformat()
     })
 
-@app.route("/api/download/fir", methods=["POST"])
-def download_fir():
-    data = request.get_json() or {}
-    text, pdf_stream = dg.generate_document_pdf("fir", data)
-    
-    # Save to user account if authenticated
+DOCX_MIMETYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
+
+def _serve_document_docx(doc_type, data, db_title, file_prefix):
+    """Generate a Word (.docx) legal draft, persist for signed-in users, and stream it."""
+    text, docx_stream = dg.generate_document_docx(doc_type, data)
+
     token = request.headers.get("Authorization", "").replace("Bearer ", "")
     user_id = verify_jwt(token)
     if user_id:
         try:
-            database.save_document(user_id, "fir", f"FIR Draft - {data.get('name', 'General')}", data, text)
+            database.save_document(user_id, doc_type, db_title, data, text)
         except Exception:
             pass
 
     return send_file(
-        pdf_stream,
-        mimetype="application/pdf",
+        docx_stream,
+        mimetype=DOCX_MIMETYPE,
         as_attachment=True,
-        download_name=f"FIR_Draft_{datetime.now().strftime('%Y%m%d_%H%M%S')}.pdf"
+        download_name=f"{file_prefix}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.docx"
     )
+
+
+@app.route("/api/download/fir", methods=["POST"])
+def download_fir():
+    data = request.get_json() or {}
+    return _serve_document_docx("fir", data, f"FIR Draft - {data.get('name', 'General')}", "FIR_Draft")
+
 
 @app.route("/api/download/notice", methods=["POST"])
 def download_notice():
     data = request.get_json() or {}
-    text, pdf_stream = dg.generate_document_pdf("notice", data)
+    return _serve_document_docx("notice", data, f"Legal Notice - {data.get('subject', 'General')}", "Legal_Notice")
 
-    token = request.headers.get("Authorization", "").replace("Bearer ", "")
-    user_id = verify_jwt(token)
-    if user_id:
-        try:
-            database.save_document(user_id, "notice", f"Legal Notice - {data.get('subject', 'General')}", data, text)
-        except Exception:
-            pass
-
-    return send_file(
-        pdf_stream,
-        mimetype="application/pdf",
-        as_attachment=True,
-        download_name=f"Legal_Notice_{datetime.now().strftime('%Y%m%d_%H%M%S')}.pdf"
-    )
 
 @app.route("/api/download/affidavit", methods=["POST"])
 def download_affidavit():
     data = request.get_json() or {}
-    text, pdf_stream = dg.generate_document_pdf("affidavit", data)
+    return _serve_document_docx("affidavit", data, f"Affidavit - {data.get('purpose', 'Sworn')}", "Affidavit")
 
-    token = request.headers.get("Authorization", "").replace("Bearer ", "")
-    user_id = verify_jwt(token)
-    if user_id:
-        try:
-            database.save_document(user_id, "affidavit", f"Affidavit - {data.get('purpose', 'Sworn')}", data, text)
-        except Exception:
-            pass
-
-    return send_file(
-        pdf_stream,
-        mimetype="application/pdf",
-        as_attachment=True,
-        download_name=f"Affidavit_{datetime.now().strftime('%Y%m%d_%H%M%S')}.pdf"
-    )
 
 @app.route("/api/download/complaint", methods=["POST"])
 def download_complaint():
     data = request.get_json() or {}
-    text, pdf_stream = dg.generate_document_pdf("complaint", data)
-
-    token = request.headers.get("Authorization", "").replace("Bearer ", "")
-    user_id = verify_jwt(token)
-    if user_id:
-        try:
-            database.save_document(user_id, "complaint", f"Consumer Complaint - {data.get('product', 'Defect')}", data, text)
-        except Exception:
-            pass
-
-    return send_file(
-        pdf_stream,
-        mimetype="application/pdf",
-        as_attachment=True,
-        download_name=f"Consumer_Complaint_{datetime.now().strftime('%Y%m%d_%H%M%S')}.pdf"
-    )
+    return _serve_document_docx("complaint", data, f"Consumer Complaint - {data.get('product', 'Defect')}", "Consumer_Complaint")
 
 
 @app.route("/api/download/consultation", methods=["POST"])
 def download_consultation():
     data = request.get_json() or {}
-    pdf_stream = dg.generate_consultation_pdf(data)
+    docx_stream = dg.generate_consultation_docx(data)
     cat = (data.get("category") or "Consultation").replace(" ", "_")
     return send_file(
-        pdf_stream,
-        mimetype="application/pdf",
+        docx_stream,
+        mimetype=DOCX_MIMETYPE,
         as_attachment=True,
-        download_name=f"Legal_Consultation_{cat}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.pdf"
+        download_name=f"Legal_Consultation_{cat}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.docx"
     )
 
 

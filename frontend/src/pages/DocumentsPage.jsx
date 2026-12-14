@@ -291,8 +291,8 @@ function LivePreviewPanel({ tab, title, text, data, onDownload }) {
           <button className="btn btn-sm btn-o" onClick={handleSaveDraft} title={t("Save draft to account")}>
             <i className="fas fa-bookmark" /> {t("Save Draft")}
           </button>
-          <button className="btn btn-sm btn-g" onClick={onDownload} title={t("Download official court-ready PDF")}>
-            <i className="fas fa-file-pdf" /> {t("Download PDF")}
+          <button className="btn btn-sm btn-g" onClick={onDownload} title={t("Download official court-ready Word document")}>
+            <i className="fas fa-file-word" /> {t("Download Word")}
           </button>
         </div>
       </div>
@@ -315,10 +315,10 @@ function FIRForm() {
   
   const dl = async () => {
     if (!d.name) { toast.error(t("Enter your name")); return; }
-    toast.loading(t("Generating Court-Ready PDF..."));
+    toast.loading(t("Generating Court-Ready Word Document..."));
     await dlFIR(d);
     toast.dismiss();
-    toast.success(t("FIR Draft PDF downloaded!"));
+    toast.success(t("FIR Draft Word document downloaded!"));
   };
 
   const previewText = buildFIRText(d);
@@ -346,7 +346,7 @@ function FIRForm() {
         <F label="Relief Sought" ph="Investigation, arrest, recovery of money..." v={d.relief} chg={s("relief")} />
       </div>
       <div style={{ marginTop: 20 }}>
-        <button className="btn btn-g" onClick={dl}><i className="fas fa-file-pdf" /> {t("Download FIR Draft (PDF)")}</button>
+        <button className="btn btn-g" onClick={dl}><i className="fas fa-file-word" /> {t("Download FIR Draft (Word)")}</button>
       </div>
       <LivePreviewPanel tab="fir" title="FIR Draft" text={previewText} data={d} onDownload={dl} />
     </div>
@@ -361,10 +361,10 @@ function NoticeForm() {
   
   const dl = async () => {
     if (!d.sender_name) { toast.error(t("Enter your name")); return; }
-    toast.loading(t("Generating Legal Notice PDF..."));
+    toast.loading(t("Generating Legal Notice Word Document..."));
     await dlNotice(d);
     toast.dismiss();
-    toast.success(t("Legal Notice PDF downloaded!"));
+    toast.success(t("Legal Notice Word document downloaded!"));
   };
 
   const previewText = buildNoticeText(d);
@@ -392,7 +392,7 @@ function NoticeForm() {
         <F label="Your Demand" ph="Refund of ₹50,000 / Replacement / Reinstatement..." rows={2} v={d.demand} chg={s("demand")} req span />
       </div>
       <div style={{ marginTop: 20 }}>
-        <button className="btn btn-g" onClick={dl}><i className="fas fa-file-pdf" /> {t("Download Legal Notice (PDF)")}</button>
+        <button className="btn btn-g" onClick={dl}><i className="fas fa-file-word" /> {t("Download Legal Notice (Word)")}</button>
       </div>
       <LivePreviewPanel tab="notice" title="Legal Notice" text={previewText} data={d} onDownload={dl} />
     </div>
@@ -407,10 +407,10 @@ function AffidavitForm() {
   
   const dl = async () => {
     if (!d.name) { toast.error(t("Enter your name")); return; }
-    toast.loading(t("Generating Affidavit PDF..."));
+    toast.loading(t("Generating Affidavit Word Document..."));
     await dlAffidavit(d);
     toast.dismiss();
-    toast.success(t("Affidavit PDF downloaded!"));
+    toast.success(t("Affidavit Word document downloaded!"));
   };
 
   const previewText = buildAffidavitText(d);
@@ -431,7 +431,7 @@ function AffidavitForm() {
         <F label="Statement of Facts" ph="I solemnly declare that..." rows={5} v={d.statement} chg={s("statement")} req span />
       </div>
       <div style={{ marginTop: 20 }}>
-        <button className="btn btn-g" onClick={dl}><i className="fas fa-file-pdf" /> {t("Download Affidavit (PDF)")}</button>
+        <button className="btn btn-g" onClick={dl}><i className="fas fa-file-word" /> {t("Download Affidavit (Word)")}</button>
       </div>
       <LivePreviewPanel tab="affidavit" title="Sworn Affidavit" text={previewText} data={d} onDownload={dl} />
     </div>
@@ -446,10 +446,10 @@ function ComplaintForm() {
   
   const dl = async () => {
     if (!d.name) { toast.error(t("Enter your name")); return; }
-    toast.loading(t("Generating Complaint PDF..."));
+    toast.loading(t("Generating Complaint Word Document..."));
     await dlComplaint(d);
     toast.dismiss();
-    toast.success(t("Consumer Complaint PDF downloaded!"));
+    toast.success(t("Consumer Complaint Word document downloaded!"));
   };
 
   const previewText = buildComplaintText(d);
@@ -483,7 +483,7 @@ function ComplaintForm() {
         <F label="Documents Enclosed" ph="1. Invoice 2. Warranty 3. Company emails..." rows={2} v={d.documents} chg={s("documents")} span />
       </div>
       <div style={{ marginTop: 20 }}>
-        <button className="btn btn-g" onClick={dl}><i className="fas fa-file-pdf" /> {t("Download Consumer Complaint (PDF)")}</button>
+        <button className="btn btn-g" onClick={dl}><i className="fas fa-file-word" /> {t("Download Consumer Complaint (Word)")}</button>
       </div>
       <LivePreviewPanel tab="complaint" title="Consumer Complaint" text={previewText} data={d} onDownload={dl} />
     </div>
@@ -504,7 +504,7 @@ export default function DocumentsPage({ lang = "en" }) {
       <div className="shdr">
         <div className="stag"><i className="fas fa-file-signature" /> {t("Automated Legal Document Drafting")}</div>
         <h2 className="stit">{t("Draft a legal document in minutes")}</h2>
-        <p className="ssub">{t("Pick a document, fill in a simple form, review the real-time live preview, and download a court-ready PDF template.")}</p>
+        <p className="ssub">{t("Pick a document, fill in a simple form, review the real-time live preview, and download a court-ready Word template.")}</p>
       </div>
       <div className="doc-picker">
         {TABS.map(t => (

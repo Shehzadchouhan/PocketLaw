@@ -151,11 +151,11 @@ const dl = async (url, data, fname) => {
   URL.revokeObjectURL(a.href);
 };
 export const previewDocAPI = (d) => api.post("/api/documents/preview", d).then(r => r.data);
-export const dlFIR = (d) => dl("/api/download/fir", d, `FIR_Draft_${Date.now()}.pdf`);
-export const dlNotice = (d) => dl("/api/download/notice", d, `Legal_Notice_${Date.now()}.pdf`);
-export const dlAffidavit = (d) => dl("/api/download/affidavit", d, `Affidavit_${Date.now()}.pdf`);
-export const dlComplaint = (d) => dl("/api/download/complaint", d, `Consumer_Complaint_${Date.now()}.pdf`);
-export const dlConsultation = (d) => dl("/api/download/consultation", d, `Legal_Consultation_${Date.now()}.pdf`);
+export const dlFIR = (d) => dl("/api/download/fir", d, `FIR_Draft_${Date.now()}.docx`);
+export const dlNotice = (d) => dl("/api/download/notice", d, `Legal_Notice_${Date.now()}.docx`);
+export const dlAffidavit = (d) => dl("/api/download/affidavit", d, `Affidavit_${Date.now()}.docx`);
+export const dlComplaint = (d) => dl("/api/download/complaint", d, `Consumer_Complaint_${Date.now()}.docx`);
+export const dlConsultation = (d) => dl("/api/download/consultation", d, `Legal_Consultation_${Date.now()}.docx`);
 
 // ── Auth APIs ──
 export const registerAPI = (email, password, name) =>

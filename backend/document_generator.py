@@ -6,14 +6,20 @@ Generates formal, court-admissible drafts for:
 3. Sworn Affidavit with Notary Jurat & Verification
 4. Consumer Complaint (Consumer Protection Act, 2019 / E-Daakhil Format)
 
-Provides formatted plain text (for UI live preview & DB storage)
-and high-resolution, court-ready PDF generation via ReportLab.
+Provides formatted plain text (for UI live preview & DB storage),
+court-ready Word (.docx) generation via python-docx, and PDF generation via ReportLab.
 """
 
 import io
 import re
 import html
 from datetime import datetime
+
+from docx import Document
+from docx.shared import Inches, Pt, RGBColor, Cm
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
 
 from reportlab.lib.pagesizes import letter, A4
 from reportlab.lib.units import inch
@@ -546,48 +552,238 @@ def build_pdf_stream(title_text, subtitle_text, raw_formatted_text, metadata=Non
     return buffer
 
 
-def generate_document_pdf(doc_type, data):
+# ══════════════════════════════════════════════════════════════════════════════
+#  3. PYTHON-DOCX WORD RENDERER (Court-Ready .docx Generation)
+# ══════════════════════════════════════════════════════════════════════════════
+
+_XML_ILLEGAL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+_SECTION_EXACT_TITLES = {
+    "VERIFICATION:", "VERIFICATION", "JURISDICTION:", "PRAYER / RELIEF SOUGHT:",
+    "PARTICULARS OF OCCURRENCE:", "ATTESTATION (BEFORE NOTARY PUBLIC)",
+    "ATTESTATION (BEFORE NOTARY PUBLIC / OATH COMMISSIONER):",
+    "FOR POLICE OFFICE USE ONLY", "MOST RESPECTFULLY SHOWETH:", "IN THE MATTER OF:",
+    "CASE REFERENCE & CONSULTATION PARTICULARS:",
+}
+
+
+def _sanitize_xml_text(text):
+    """Strip control characters disallowed in XML 1.0 before writing to .docx."""
+    return _XML_ILLEGAL_RE.sub("", str(text or ""))
+
+
+def _add_paragraph_border(paragraph, side="bottom", color_hex="0F1E3D", sz="12"):
+    """Add a clean horizontal border rule to a Word paragraph."""
+    p_pr = paragraph._p.get_or_add_pPr()
+    p_bdr = OxmlElement("w:pBdr")
+    edge = OxmlElement(f"w:{side}")
+    edge.set(qn("w:val"), "single")
+    edge.set(qn("w:sz"), sz)
+    edge.set(qn("w:space"), "4")
+    edge.set(qn("w:color"), color_hex)
+    p_bdr.append(edge)
+    p_pr.append(p_bdr)
+
+
+def _iter_body_lines(raw_formatted_text):
+    """Yield cleaned lines from formatted template text, skipping ASCII banners."""
+    skip_header = True
+    for line in raw_formatted_text.split("\n"):
+        s = line.strip()
+        if re.match(r"^[=\-_]{10,}$", s):
+            continue
+        if skip_header and (
+            "FIRST INFORMATION REPORT" in s
+            or "FORMAL LEGAL NOTICE" in s
+            or "SWORN AFFIDAVIT" in s
+            or "FORMAL CONSUMER COMPLAINT" in s
+            or "LEGAL CONSULTATION" in s
+        ):
+            continue
+        if skip_header and (
+            "Under Section" in s
+            or "Issued Under" in s
+            or "Code of Criminal" in s
+            or "Issued via" in s
+            or "To be executed on" in s
+            or "Filed under Section" in s
+            or "Suitable for submission" in s
+            or "/ Section 173" in s
+        ):
+            continue
+        skip_header = False
+        yield s
+
+
+def build_docx_stream(title_text, subtitle_text, raw_formatted_text, metadata=None):
     """
-    Main dispatch method: takes doc_type and form input dict,
-    and returns (rendered_text, pdf_bytes_io).
+    Constructs a formal, court-ready Microsoft Word (.docx) document in memory
+    using python-docx with A4 page layout, structured headings, and signature blocks.
     """
+    document = Document()
+
+    # Standard A4 page setup with court-appropriate margins
+    section = document.sections[0]
+    section.page_width = Cm(21.0)
+    section.page_height = Cm(29.7)
+    section.top_margin = Cm(1.8)
+    section.bottom_margin = Cm(1.8)
+    section.left_margin = Cm(2.0)
+    section.right_margin = Cm(2.0)
+
+    # Configure base Normal style
+    normal_style = document.styles["Normal"]
+    normal_style.font.name = "Times New Roman"
+    normal_style.font.size = Pt(11)
+    normal_style.font.color.rgb = RGBColor(0x1A, 0x1A, 0x1A)
+
+    navy = RGBColor(0x0F, 0x1E, 0x3D)
+    amber = RGBColor(0x78, 0x35, 0x0F)
+    ink = RGBColor(0x1A, 0x1A, 0x1A)
+    muted = RGBColor(0x6B, 0x72, 0x80)
+
+    def add_styled_run(p, text, size=11, bold=False, italic=False, color=ink):
+        run = p.add_run(_sanitize_xml_text(text))
+        run.font.name = "Times New Roman"
+        run.font.size = Pt(size)
+        run.bold = bold
+        run.italic = italic
+        run.font.color.rgb = color
+        return run
+
+    # 1. Header Banner
+    p_eye = document.add_paragraph()
+    p_eye.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p_eye.paragraph_format.space_before = Pt(0)
+    p_eye.paragraph_format.space_after = Pt(2)
+    add_styled_run(p_eye, "JUSTICE & LEGAL AID DOCUMENTATION", size=9.5, bold=True, color=amber)
+
+    p_title = document.add_paragraph()
+    p_title.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p_title.paragraph_format.space_before = Pt(0)
+    p_title.paragraph_format.space_after = Pt(3)
+    add_styled_run(p_title, title_text.upper(), size=16, bold=True, color=navy)
+
+    if subtitle_text:
+        p_sub = document.add_paragraph()
+        p_sub.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p_sub.paragraph_format.space_before = Pt(0)
+        p_sub.paragraph_format.space_after = Pt(8)
+        _add_paragraph_border(p_sub, side="bottom", color_hex="0F1E3D", sz="12")
+        add_styled_run(p_sub, subtitle_text, size=10, bold=True, color=amber)
+    else:
+        _add_paragraph_border(p_title, side="bottom", color_hex="0F1E3D", sz="12")
+
+    # 2. Body Content
+    for s in _iter_body_lines(raw_formatted_text):
+        if not s:
+            p_sp = document.add_paragraph()
+            p_sp.paragraph_format.space_before = Pt(0)
+            p_sp.paragraph_format.space_after = Pt(4)
+            continue
+
+        # Section headings
+        if (
+            re.match(r"^[0-9]+\.\s+[A-Z\s/&()]+:?$", s)
+            or s.startswith("TO:")
+            or s.startswith("FROM:")
+            or s.startswith("TO (")
+            or s in _SECTION_EXACT_TITLES
+        ):
+            p = document.add_paragraph()
+            p.paragraph_format.space_before = Pt(8)
+            p.paragraph_format.space_after = Pt(3)
+            p.paragraph_format.keep_with_next = True
+            add_styled_run(p, s, size=11.5, bold=True, color=navy)
+            continue
+
+        # Bold field labels (e.g. "(a) Full Name : Rajesh Kumar")
+        if re.match(r"^\s*(\([a-z0-9]+\)|[A-Za-z\s/&.\-]+)\s*:\s*.+", s) and len(s) < 120:
+            lbl, val = s.split(":", 1)
+            p = document.add_paragraph()
+            p.paragraph_format.space_before = Pt(1)
+            p.paragraph_format.space_after = Pt(2)
+            p.paragraph_format.line_spacing = 1.15
+            add_styled_run(p, f"{lbl.strip()} : ", size=11, bold=True, color=navy)
+            add_styled_run(p, val.strip(), size=11, bold=False, color=ink)
+            continue
+
+        # Signatures / verification lines
+        if "SIGNATURE" in s or "DEPONENT" in s or "COMPLAINANT (" in s or "Yours faithfully" in s:
+            p = document.add_paragraph()
+            p.paragraph_format.space_before = Pt(10)
+            p.paragraph_format.space_after = Pt(2)
+            add_styled_run(p, s, size=11, bold=True, color=navy)
+            continue
+
+        # Regular paragraph
+        p = document.add_paragraph()
+        p.paragraph_format.space_before = Pt(1)
+        p.paragraph_format.space_after = Pt(3)
+        p.paragraph_format.line_spacing = 1.15
+        add_styled_run(p, s, size=11, bold=False, color=ink)
+
+    # 3. Footer Bar
+    p_foot = document.add_paragraph()
+    p_foot.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p_foot.paragraph_format.space_before = Pt(14)
+    p_foot.paragraph_format.space_after = Pt(0)
+    _add_paragraph_border(p_foot, side="top", color_hex="9CA3AF", sz="6")
+    dt_str = datetime.now().strftime("%d-%m-%Y %H:%M:%S")
+    footer_text = (
+        f"Generated via PocketLaw AI Legal Intelligence on {dt_str} | "
+        "Strictly for review and reference. Verification by an Advocate is advised."
+    )
+    add_styled_run(p_foot, footer_text, size=8.5, italic=True, color=muted)
+
+    buffer = io.BytesIO()
+    document.save(buffer)
+    buffer.seek(0)
+    return buffer
+
+
+def _resolve_document_parts(doc_type, data):
+    """Resolve formatted preview text, header title, and subtitle for a legal document."""
     dt = doc_type.lower().strip()
     if dt == "fir":
-        rendered_text = format_fir_text(data)
-        title = "FIRST INFORMATION REPORT"
-        sub = "Under Section 154 CrPC, 1973 / Section 173 BNSS, 2023"
-    elif dt == "notice":
-        rendered_text = format_notice_text(data)
-        title = "FORMAL LEGAL NOTICE"
-        sub = "Served Under Substantive Civil Law & Section 80 CPC Principles"
-    elif dt == "affidavit":
-        rendered_text = format_affidavit_text(data)
-        title = "SWORN AFFIDAVIT"
-        sub = "For Execution Before Notary Public / Oath Commissioner"
-    elif dt == "complaint":
-        rendered_text = format_complaint_text(data)
-        title = "FORMAL CONSUMER COMPLAINT"
-        sub = "Under Section 35 of the Consumer Protection Act, 2019"
-    else:
-        rendered_text = format_notice_text(data)
-        title = "LEGAL DOCUMENT"
-        sub = "PocketLaw Legal Documentation"
+        return (
+            format_fir_text(data),
+            "FIRST INFORMATION REPORT",
+            "Under Section 154 CrPC, 1973 / Section 173 BNSS, 2023",
+        )
+    if dt == "notice":
+        return (
+            format_notice_text(data),
+            "FORMAL LEGAL NOTICE",
+            "Served Under Substantive Civil Law & Section 80 CPC Principles",
+        )
+    if dt == "affidavit":
+        return (
+            format_affidavit_text(data),
+            "SWORN AFFIDAVIT",
+            "For Execution Before Notary Public / Oath Commissioner",
+        )
+    if dt == "complaint":
+        return (
+            format_complaint_text(data),
+            "FORMAL CONSUMER COMPLAINT",
+            "Under Section 35 of the Consumer Protection Act, 2019",
+        )
+    return (
+        format_notice_text(data),
+        "LEGAL DOCUMENT",
+        "PocketLaw Legal Documentation",
+    )
 
-    pdf_stream = build_pdf_stream(title, sub, rendered_text, metadata=data)
-    return rendered_text, pdf_stream
 
-
-def generate_consultation_pdf(data):
-    """
-    Generates a formal, printable PDF consultation report for a specific
-    legal grievance and AI consultation response from chat history.
-    """
+def _build_consultation_parts(data):
+    """Build consultation report title, subtitle, and formatted body text."""
     q = data.get("question") or data.get("message") or "Legal Consultation"
     ans = data.get("response") or data.get("ai_response") or data.get("response_preview") or "No legal opinion recorded."
     cat = (data.get("category") or "General Legal Matter").capitalize()
     user_name = data.get("user_name") or "Verified Citizen"
     raw_ts = data.get("timestamp")
-    
+
     try:
         if raw_ts:
             dt = datetime.fromisoformat(str(raw_ts)).strftime("%d-%m-%Y %H:%M hrs")
@@ -636,5 +832,43 @@ representation or filing before statutory commissions.
 Date  : {dt}
 Portal: PocketLaw AI Legal Intelligence System
 """
-    return build_pdf_stream("LEGAL CONSULTATION REPORT", f"Reference: {cat} · {dt}", consultation_text, metadata=data)
+    return "LEGAL CONSULTATION REPORT", f"Reference: {cat} · {dt}", consultation_text
+
+
+def generate_document_pdf(doc_type, data):
+    """
+    Main dispatch method for PDF: takes doc_type and form input dict,
+    and returns (rendered_text, pdf_bytes_io).
+    """
+    rendered_text, title, sub = _resolve_document_parts(doc_type, data)
+    pdf_stream = build_pdf_stream(title, sub, rendered_text, metadata=data)
+    return rendered_text, pdf_stream
+
+
+def generate_document_docx(doc_type, data):
+    """
+    Main dispatch method for Word (.docx): takes doc_type and form input dict,
+    and returns (rendered_text, docx_bytes_io).
+    """
+    rendered_text, title, sub = _resolve_document_parts(doc_type, data)
+    docx_stream = build_docx_stream(title, sub, rendered_text, metadata=data)
+    return rendered_text, docx_stream
+
+
+def generate_consultation_pdf(data):
+    """
+    Generates a formal, printable PDF consultation report for a specific
+    legal grievance and AI consultation response from chat history.
+    """
+    title, sub, consultation_text = _build_consultation_parts(data)
+    return build_pdf_stream(title, sub, consultation_text, metadata=data)
+
+
+def generate_consultation_docx(data):
+    """
+    Generates a formal, editable Word (.docx) consultation report for a specific
+    legal grievance and AI consultation response from chat history.
+    """
+    title, sub, consultation_text = _build_consultation_parts(data)
+    return build_docx_stream(title, sub, consultation_text, metadata=data)
 

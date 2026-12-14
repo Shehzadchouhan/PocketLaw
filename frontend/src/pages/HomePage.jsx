@@ -264,9 +264,9 @@ function AnalysisCard({ data, query, lang = "en" }) {
                 timestamp: meta?.timestamp || new Date().toISOString()
               });
             } catch (err) {
-              alert("Failed to export PDF report");
+              alert("Failed to export Word report");
             }
-          }} title="Export consultation report as PDF"><i className="fas fa-file-pdf" style={{ color: "var(--gold)" }} /> Export PDF</button>
+          }} title="Export consultation report as Word (.docx)"><i className="fas fa-file-word" style={{ color: "var(--gold)" }} /> Export Word</button>
         </div>
         <p className="res-foot">
           RAG: {meta.rag_chunks} {t("chunks")} · {meta.total_cases} {t("scCasesFull")} · {new Date(meta.timestamp).toLocaleTimeString()}

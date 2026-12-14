@@ -26,6 +26,7 @@ import document_generator
 import app as flask_app
 
 
+from docx import Document
 from werkzeug.security import generate_password_hash, check_password_hash
 
 
@@ -268,18 +269,36 @@ class TestAPIEndpoints(unittest.TestCase):
         self.assertEqual(data["doc_type"], "fir")
         self.assertIn("Test User", data["rendered_text"])
 
-    def test_pdf_download_endpoints(self):
+    def test_docx_download_endpoints(self):
+        docx_mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         routes = [
-            ("/api/download/fir", {"name": "User A"}),
-            ("/api/download/notice", {"sender_name": "User B", "recipient_name": "Company C"}),
-            ("/api/download/affidavit", {"deponent_name": "User D"}),
-            ("/api/download/complaint", {"name": "User E", "company": "Corp F"})
+            ("/api/download/fir", {"name": "User A"}, "FIRST INFORMATION REPORT"),
+            ("/api/download/notice", {"sender_name": "User B", "recipient_name": "Company C"}, "FORMAL LEGAL NOTICE"),
+            ("/api/download/affidavit", {"deponent_name": "User D", "name": "User D"}, "SWORN AFFIDAVIT"),
+            ("/api/download/complaint", {"name": "User E", "company": "Corp F"}, "FORMAL CONSUMER COMPLAINT"),
+            ("/api/download/consultation", {"question": "Landlord issue", "response": "Legal guidance"}, "LEGAL CONSULTATION REPORT"),
         ]
-        for route, payload in routes:
+        for route, payload, expected_heading in routes:
             resp = self.client.post(route, json=payload)
             self.assertEqual(resp.status_code, 200, f"Route {route} failed")
-            self.assertEqual(resp.content_type, "application/pdf")
-            self.assertTrue(resp.data.startswith(b"%PDF"))
+            self.assertEqual(resp.content_type, docx_mime)
+            self.assertTrue(resp.data.startswith(b"PK"))
+            doc = Document(io.BytesIO(resp.data))
+            full_text = "\n".join(p.text for p in doc.paragraphs)
+            self.assertIn(expected_heading, full_text)
+
+    def test_docx_generation_with_special_chars(self):
+        payload = {
+            "name": "Shehzad & Co. <Test>",
+            "description": "Cheated of Rs. 45,000 & 'urgent' \"relief\" needed.",
+            "facts": "Amount ₹45,000 & interest @ 18% p.a.",
+            "statement": "1. True statement & verified."
+        }
+        for doc_type in ["fir", "notice", "affidavit", "complaint"]:
+            text, docx_stream = document_generator.generate_document_docx(doc_type, payload)
+            self.assertTrue(text)
+            doc = Document(docx_stream)
+            self.assertGreater(len(doc.paragraphs), 5)
 
 
 if __name__ == "__main__":

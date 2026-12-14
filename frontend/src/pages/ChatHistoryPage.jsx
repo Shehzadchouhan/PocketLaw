@@ -49,7 +49,7 @@ export default function ChatHistoryPage({ lang = "en" }) {
   const handleExportPDF = async (msg) => {
     try {
       setExportingId(msg.id);
-      toast.loading("Generating consultation PDF...", { id: `pdf-${msg.id}` });
+      toast.loading("Generating consultation Word document...", { id: `docx-${msg.id}` });
       await dlConsultation({
         question: msg.message,
         message: msg.message,
@@ -58,9 +58,9 @@ export default function ChatHistoryPage({ lang = "en" }) {
         timestamp: msg.timestamp,
         user_name: user?.name || user?.email || "Verified Citizen"
       });
-      toast.success("Consultation PDF downloaded", { id: `pdf-${msg.id}` });
+      toast.success("Consultation Word document downloaded", { id: `docx-${msg.id}` });
     } catch (err) {
-      toast.error("Failed to generate PDF report", { id: `pdf-${msg.id}` });
+      toast.error("Failed to generate Word report", { id: `docx-${msg.id}` });
     } finally {
       setExportingId(null);
     }
@@ -101,7 +101,7 @@ export default function ChatHistoryPage({ lang = "en" }) {
           <div style={{ fontSize: 48, marginBottom: 16 }}>💬</div>
           <h3 style={{ fontFamily: "var(--serif)", marginBottom: 8 }}>{t("No conversations yet")}</h3>
           <p style={{ color: "var(--dim)", fontSize: 14, marginBottom: 24 }}>
-            {t("Questions you ask on the Law Matcher will appear here with instant revisit and PDF export options")}
+            {t("Questions you ask on the Law Matcher will appear here with instant revisit and Word export options")}
           </p>
           <button className="btn btn-g" onClick={() => nav("/")}><i className="fas fa-magnifying-glass" /> Type your problem</button>
         </div>
@@ -199,7 +199,7 @@ export default function ChatHistoryPage({ lang = "en" }) {
                     </p>
                   </div>
 
-                  {/* Card Action Buttons: Revisit Query & Export PDF */}
+                  {/* Card Action Buttons: Revisit Query & Export Word */}
                   <div style={{ display: "flex", gap: 8, flexWrap: "wrap", borderTop: "1px solid var(--border)", paddingTop: 12, justifyContent: "flex-end" }}>
                     <button
                       className="btn btn-g btn-sm"
@@ -212,10 +212,10 @@ export default function ChatHistoryPage({ lang = "en" }) {
                       className="btn btn-o btn-sm"
                       onClick={() => handleExportPDF(msg)}
                       disabled={exportingId === msg.id}
-                      title="Export this consultation as a court-style PDF document"
+                      title="Export this consultation as a court-style Word (.docx) document"
                     >
-                      <i className="fas fa-file-pdf" style={{ color: "var(--gold)" }} />
-                      {exportingId === msg.id ? ` ${t("Generating PDF...")}` : ` ${t("Export PDF")}`}
+                      <i className="fas fa-file-word" style={{ color: "var(--gold)" }} />
+                      {exportingId === msg.id ? ` ${t("Generating Word...")}` : ` ${t("Export Word")}`}
                     </button>
                   </div>
                 </div>
